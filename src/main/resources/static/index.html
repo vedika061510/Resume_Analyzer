@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+    <title>AI Resume Analyzer</title>
+    <style>
+		body {
+		    margin: 0;
+		    font-family: 'Segoe UI', sans-serif;
+		    background: linear-gradient(135deg, #667eea, #764ba2);
+		    display: flex;
+		    justify-content: center;
+		    align-items: center;
+		    padding: 20px;
+		    min-height: 100vh;
+		}
+
+		.card {
+		    backdrop-filter: blur(20px);
+		    background: rgba(255, 255, 255, 0.12);
+		    padding: 40px;
+		    border-radius: 25px;
+		    width: 90%;
+		    max-width: 650px;
+		    text-align: center;
+		    box-shadow: 0 25px 45px rgba(0,0,0,0.3);
+		    color: white;
+		    border: 1px solid rgba(255,255,255,0.2);
+		    transition: 0.4s ease;
+		}
+
+		.card:hover {
+		    transform: translateY(-5px);
+		}
+
+		input {
+		    width: 100%;
+		    padding: 14px;
+		    border-radius: 12px;
+		    border: none;
+		    margin-bottom: 20px;
+		    font-size: 16px;
+		}
+
+		.button-group {
+		    display: flex;
+		    gap: 10px;
+		    justify-content: center;
+		    flex-wrap: wrap;
+		}
+
+		button {
+		    flex: 1;
+		    min-width: 120px;
+		    padding: 12px;
+		    border-radius: 12px;
+		    border: none;
+		    cursor: pointer;
+		    font-weight: bold;
+		    transition: 0.3s ease;
+		}
+
+		.analyze-btn {
+		    background: #00c9a7;
+		}
+
+		.logout-btn {
+		    background: #ff4d4d;
+		}
+
+		button:hover {
+		    transform: scale(1.05);
+		}
+
+		.job-card {
+		    background: rgba(255,255,255,0.2);
+		    margin-top: 15px;
+		    padding: 15px;
+		    border-radius: 12px;
+		    text-align: left;
+		}
+		.progress {
+		    background: rgba(255,255,255,0.3);
+		    border-radius: 8px;
+		    height: 10px;
+		    margin-top: 5px;
+		    overflow: hidden;
+		}
+
+		.progress-bar {
+		    height: 100%;
+		    background: #00ffcc;
+		    transition: width 0.8s ease-in-out;
+		}
+		body.light {
+		    background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+		}
+
+		body.light .card {
+		    color: black;
+		    background: rgba(255,255,255,0.9);
+		}
+		.job-card b {
+		    font-size: 16px;
+		}
+		ul {
+		    padding-left: 20px;
+		    margin-top: 5px;
+		}
+
+		li {
+		    font-size: 14px;
+		    margin-bottom: 4px;
+		}
+
+
+    </style>
+</head>
+<body>
+
+	<div class="card">
+	    <h2>🚀 AI Resume Analyzer</h2>
+		<input type="file" id="resumeFile" accept=".pdf">
+		<button onclick="uploadResume()">Upload & Analyze</button>
+		
+	    <!-- 👇 ADD THIS -->
+	    <button onclick="logout()" 
+	            style="background:#ff4d4d; margin-top:10px;">
+	        Logout
+	    </button>
+		<button onclick="downloadReport()" 
+		        style="background:#4CAF50;margin-top:10px;">
+		    📄 Download Career Report
+		</button>
+		<button onclick="toggleMode()" style="margin-top:10px;">
+		    🌙 Toggle Mode
+		</button>
+
+		<div id="loader" style="display:none; margin-top:15px;">
+		    ⏳ Analyzing...
+		</div>
+
+	    <div id="results"></div>
+		<h3>Match History</h3>
+		<canvas id="historyChart"></canvas>
+		<h3>Skill Analysis</h3>
+		<canvas id="skillChart"></canvas>
+
+	</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+	<script>
+
+	// Redirect if not logged in
+	if (!sessionStorage.getItem("userRole")) {
+	    window.location.href = "login.html";
+	}
+	let skillChart = null;
+	function recommendJob() {
+
+	    const skills = document.getElementById("skills").value;
+	    document.getElementById("loader").style.display = "block";
+
+	    fetch("/resume/recommend", {
+	        method: "POST",
+	        headers: { "Content-Type": "application/json" },
+	        body: JSON.stringify({ skills: skills })
+	    })
+	    .then(res => res.json())
+	    .then(data => {
+
+	        document.getElementById("loader").style.display = "none";
+
+	        let resultHTML = "<h3>Recommendations:</h3>";
+
+	        data.forEach(job => {
+				resultHTML += `
+				<div class="job-card">
+				    <b>${job.jobTitle}</b>
+				    <div class="progress">
+				        <div class="progress-bar" 
+				             style="width:${job.matchPercentage}%;">
+				        </div>
+				    </div>
+				    ${job.matchPercentage.toFixed(2)}% Match
+				</div>
+				`;
+	        });
+
+	        document.getElementById("results").innerHTML = resultHTML;
+	    });
+	}
+
+	function logout() {
+	    fetch("/auth/logout", { method: "POST" })
+	    .then(() => {
+	        sessionStorage.clear();
+	        window.location.href = "/login.html";
+	    });
+	}
+	function uploadResume() {
+
+	    const file = document.getElementById("resumeFile").files[0];
+
+	    if (!file) {
+	        alert("Please select a resume PDF first.");
+	        return;
+	    }
+
+	    const formData = new FormData();
+	    formData.append("file", file);
+
+	    document.getElementById("loader").style.display = "block";
+
+	    fetch("/resume/upload", {
+	        method: "POST",
+	        body: formData
+	    })
+	    .then(res => res.json())
+	    .then(data => {
+
+	        document.getElementById("loader").style.display = "none";
+
+	        let resultHTML = "<h3>Recommendations:</h3>";
+
+	        data.forEach(job => {
+
+	            let roadmapHTML = "";
+
+	            if (job.roadmap) {
+	                roadmapHTML += "<ul>";
+	                job.roadmap.forEach(step => {
+	                    roadmapHTML += `<li>${step}</li>`;
+	                });
+	                roadmapHTML += "</ul>";
+	            }
+
+	            resultHTML += `
+	            <div class="job-card">
+
+	            <b>${job.jobTitle}</b>
+
+	            <div style="margin-top:5px;">
+	            ⭐ Resume Score: ${job.resumeScore}/100
+	            </div>
+
+	            <div class="progress">
+	                <div class="progress-bar"
+	                     style="width:${job.matchPercentage}%;"></div>
+	            </div>
+
+	            ${Number(job.matchPercentage).toFixed(2)}% Match
+
+	            ${job.missingSkills && job.missingSkills.length > 0 ? `
+	            <div style="margin-top:8px;">
+	            <b>❗ Missing Skills:</b> ${job.missingSkills.join(", ")}
+	            </div>
+	            ` : ""}
+
+	            ${job.roadmap ? `
+	            <div style="margin-top:10px;">
+	            <b>📌 Skill Improvement Roadmap:</b>
+	            ${roadmapHTML}
+	            </div>
+	            ` : ""}
+
+	            ${job.suggestions && job.suggestions.length > 0 ? `
+	            <div style="margin-top:10px;">
+	            <b>💡 Resume Improvement Tips:</b>
+	            <ul>
+	            ${job.suggestions.map(s => `<li>${s}</li>`).join("")}
+	            </ul>
+	            </div>
+	            ` : ""}
+
+	            </div>
+	            `;
+	        });
+
+	        document.getElementById("results").innerHTML = resultHTML;
+
+	        if(data.length > 0){
+	            showSkillChart(data[0].skills);
+	        }
+
+	        loadHistory();
+	    })
+	    .catch(error => {
+	        console.error(error);
+	        document.getElementById("loader").style.display = "none";
+	        alert("Error analyzing resume.");
+	    });
+	}
+	function showSkillChart(skills){
+
+	    const ctx = document.getElementById("skillChart");
+
+	    const values = skills.map(() => 100);
+
+	    if(skillChart){
+	        skillChart.destroy();
+	    }
+
+	    skillChart = new Chart(ctx, {
+	        type: 'radar',
+	        data: {
+	            labels: skills,
+	            datasets: [{
+	                label: 'Detected Skills',
+	                data: values
+	            }]
+	        },
+	        options: {
+	            scales: {
+	                r: {
+	                    beginAtZero: true,
+	                    max: 100
+	                }
+	            }
+	        }
+	    });
+	}
+	function downloadReport(){
+
+	    window.open("/resume/report","_blank");
+
+	}
+	function toggleMode() {
+	    document.body.classList.toggle("light");
+	}
+	let historyChart = null;
+
+	function loadHistory() {
+
+	    fetch("/resume/history")
+	    .then(res => res.json())
+	    .then(data => {
+
+	        const labels = data.map(item => item.jobTitle);
+	        const values = data.map(item => item.matchPercentage);
+
+	        const ctx = document.getElementById("historyChart");
+
+	        // destroy previous chart
+	        if(historyChart){
+	            historyChart.destroy();
+	        }
+
+	        historyChart = new Chart(ctx, {
+	            type: 'bar',
+	            data: {
+	                labels: labels,
+	                datasets: [{
+	                    label: 'Match Percentage',
+	                    data: values,
+	                    backgroundColor: 'rgba(0,255,204,0.6)'
+	                }]
+	            }
+	        });
+
+	    });
+	}
+	window.onload = function(){
+	    loadHistory();
+	}
+
+</script>
+
+</body>
+</html>

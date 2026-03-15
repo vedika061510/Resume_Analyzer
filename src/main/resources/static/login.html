@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+<title>Login - Resume Analyzer</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.box{
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    width:300px;
+    text-align:center;
+}
+
+input{
+    width:100%;
+    padding:8px;
+    margin:10px 0;
+}
+
+button{
+    padding:8px 15px;
+    background:#4e73df;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>Login</h2>
+
+<input type="email" id="email" placeholder="Email">
+
+<input type="password" id="password" placeholder="Password">
+
+<button onclick="login()">Login</button>
+
+<p id="message" style="color:red;"></p>
+
+</div>
+
+
+<script>
+
+function login(){
+
+const email = document.getElementById("email").value;
+const password = document.getElementById("password").value;
+
+fetch("/auth/login",{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({
+email:email,
+password:password
+})
+})
+.then(res=>res.json())
+.then(data=>{
+
+console.log("Login Response:",data);
+
+if(data.message === "Login successful"){
+
+sessionStorage.setItem("userRole",data.role);
+
+if(data.role === "ADMIN"){
+window.location.href="admin.html";
+}
+else{
+window.location.href="index.html";
+}
+
+}else{
+
+document.getElementById("message").innerText=data.message;
+
+}
+
+});
+
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(to right, #1e3c72, #2a5298);
+            color: white;
+            text-align: center;
+        }
+
+        .container {
+            background: white;
+            color: black;
+            width: 400px;
+            margin: 100px auto;
+            padding: 30px;
+            border-radius: 10px;
+        }
+
+        input {
+            width: 90%;
+            padding: 8px;
+            margin: 10px 0;
+        }
+
+        button {
+            padding: 8px 15px;
+            background: #2a5298;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        .logout {
+            margin-top: 20px;
+            background: red;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Admin Dashboard</h1>
+
+<div class="container">
+	<h3>All Jobs</h3>
+	<div id="jobList"></div>
+    <h3>Add Job</h3>
+
+    <input type="text" id="title" placeholder="Job Title">
+    <input type="text" id="skills" placeholder="Required Skills (comma separated)">
+    <button onclick="addJob()">Add Job</button>
+
+    <button class="logout" onclick="logout()">Logout</button>
+</div>
+
+<script>
+	window.onload = loadJobs;
+    function addJob() {
+
+        const job = {
+            title: document.getElementById("title").value,
+            requiredSkills: document.getElementById("skills").value
+        };
+
+        fetch("http://localhost:6105/jobs/add?role=ADMIN", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(job)
+        })
+        .then(res => res.json())
+        .then(data => alert(data.message));
+    }
+	function loadJobs() {
+	    fetch("http://localhost:6105/jobs/all")
+	    .then(res => res.json())
+	    .then(data => {
+
+	        let html = "";
+
+	        data.forEach(job => {
+	            html += `
+	                <div style="margin:10px; padding:10px; border:1px solid gray;">
+	                    <b>${job.title}</b><br>
+	                    Skills: ${job.requiredSkills}<br>
+	                    <button onclick="deleteJob(${job.id})">Delete</button>
+	                </div>
+	            `;
+	        });
+
+	        document.getElementById("jobList").innerHTML = html;
+	    });
+	}
+
+	function deleteJob(id) {
+	    fetch("http://localhost:6105/jobs/delete/" + id + "?role=ADMIN", {
+	        method: "DELETE"
+	    })
+	    .then(res => res.json())
+	    .then(data => {
+	        alert(data.message);
+	        loadJobs();
+	    });
+	}
+
+    function logout() {
+        window.location.href = "login.html";
+    }
+	
+</script>
+
+</body>
+</html>
